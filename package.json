@@ -1,0 +1,49 @@
+{
+  "name": "salao-ativo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:setup": "tsx --conditions=react-server --env-file=.env.local scripts/setup-db.ts",
+    "db:reseed": "tsx --conditions=react-server --env-file=.env.local scripts/setup-db.ts --reseed"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.119",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@vercel/analytics": "^2.0.1",
+    "ai": "^7.1.4",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.89.0",
+    "next": "16.5.1",
+    "postgres": "^4.3.0",
+    "qrcode": "^1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "^3.11.3",
+    "server-only": "^0.0.1",
+    "swr": "^2.5.1",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^22.20.8",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "dotenv": "^18.0.10",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}
