@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
+import { reseedNetworkIfStale } from "@/lib/demo/seed";
 import { Badge, Card, Delta, SectionTitle, Stat } from "@/components/ui";
 import { WeeklyBars } from "@/components/charts/weekly-bars";
 import { ImpactSimulator } from "@/components/impact-simulator";
@@ -10,12 +12,15 @@ import { hasDatabase } from "@/lib/db";
 import { KIND_LABEL, PIECE_LABEL, brl, num, pct } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 export const metadata: Metadata = { title: "Visão iFood" };
 
 export default async function IfoodPage() {
   const status = hasDatabase() ? await databaseStatus() : null;
   if (!status?.ready) return <DbNotReady />;
   const [m, settings] = await Promise.all([networkMetrics(), getSettings()]);
+  // Plano B do cron diário: se a rede simulada envelheceu, renova depois de entregar a página.
+  after(() => reseedNetworkIfStale().catch((e) => console.error("[seed] falha ao renovar a rede", e)));
 
   const weekly = m.weekly.map((w, i) => {
     const d = new Date(w.week);

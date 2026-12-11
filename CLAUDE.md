@@ -692,6 +692,8 @@ Manter `docs/PROMPTS_CHANGELOG.md`: para cada versão, **o que mudou, por quê, 
 | 12 | **URL do banco aceita `DATABASE_URL` ou qualquer `*POSTGRES_URL`** da integração (com ou sem prefixo) | A integração Vercel + Supabase pode criar as variáveis com prefixo |
 | 13 | **Cliente do banco recriado após 15 s parado + leituras de página com limite de 8 s e nova tentativa** (`withDbRetry`) | O pooler do Supabase fecha conexões ociosas; reaproveitar uma morta deixava a navegação pendurada sem erro ("o botão parou de funcionar") |
 | 14 | **`loading.tsx` e `error.tsx` no grupo `(site)`** | O clique sempre dá retorno visual; uma falha tenta de novo sozinha |
+| 15 | **Rede simulada renovada todo dia** (cron das 6h17 e, como plano B, ao abrir `/ifood` com dados de mais de 24 h, via `after()`) | O histórico de 4 semanas termina no dia em que foi gerado; sem isso, "últimos 7 dias" iria a zero durante a semana de avaliação |
+| 16 | **Limites por IP folgados** (60 ativações/10 min, 120 escaneamentos/min, 40–60 chamadas de IA/h) | Avaliadores no mesmo Wi-Fi de escritório compartilham um IP |
 | 10 | **Estimativa de oferta** = horas vazias × lugares × ocupação extra × atratividade × ticket com desconto × margem; atratividade = 0,6 + 2 × desconto equivalente (+0,2 no 2 por 1) | Premissas simples, exibidas na tela, testadas em `tests/unit/engine.test.ts` |
 
 ### Variáveis de ambiente (v1.2)

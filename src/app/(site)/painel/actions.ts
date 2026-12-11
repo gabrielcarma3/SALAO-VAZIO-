@@ -11,7 +11,7 @@ import type { InsightOutput } from "@/lib/ai/schemas";
 
 export async function generateInsightAction(restaurantId: string): Promise<{ ok: true; insight: InsightOutput; usedFallback: boolean } | { ok: false; error: string }> {
   const r = await requireOwnedRestaurant(restaurantId);
-  if (!(await allowIp("ai_insight", 15, 3600))) return { ok: false, error: "Limite de análises atingido. Tente mais tarde." };
+  if (!(await allowIp("ai_insight", 40, 3600))) return { ok: false, error: "Limite de análises atingido. Tente mais tarde." };
   const m = await restaurantMetrics(restaurantId);
   const metrics = {
     periodo: "últimos 7 dias",

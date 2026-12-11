@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "Sem acesso a este restaurante." }, { status: 403 });
   }
-  if (!(await allowIp("ai_menu", 15, 3600))) return Response.json({ error: "Limite de leituras atingido. Tente em alguns minutos." }, { status: 429 });
+  if (!(await allowIp("ai_menu", 50, 3600))) return Response.json({ error: "Limite de leituras atingido. Tente em alguns minutos." }, { status: 429 });
   if (!(file instanceof File)) return Response.json({ error: "Envie uma foto do cardápio." }, { status: 400 });
   if (!TYPES.includes(file.type)) return Response.json({ error: "Use uma imagem JPG, PNG ou WEBP." }, { status: 400 });
   if (file.size > MAX_BYTES) return Response.json({ error: "Imagem muito grande (máximo 5 MB)." }, { status: 400 });

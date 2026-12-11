@@ -31,7 +31,7 @@ const restaurantInput = z.object({
 export async function createRestaurantAction(input: z.input<typeof restaurantInput>): Promise<{ ok: true; id: string } | Fail> {
   const parsed = restaurantInput.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Dados inválidos");
-  if (!(await allowIp("create_restaurant", 12, 3600))) return fail("Muitos restaurantes criados a partir desta rede. Tente mais tarde.");
+  if (!(await allowIp("create_restaurant", 40, 3600))) return fail("Muitos restaurantes criados a partir desta rede. Tente mais tarde.");
   const d = parsed.data;
   const token = newToken();
   const slug = `${slugify(d.name) || "restaurante"}-${pieceCode().toLowerCase().slice(0, 5)}`;
@@ -116,7 +116,7 @@ async function buildEngine(restaurantId: string) {
 }
 
 export async function suggestOfferAction(restaurantId: string): Promise<({ ok: true } & OfferSuggestion) | Fail> {
-  if (!(await allowIp("ai_offer", 20, 3600))) return fail("Limite de sugestões atingido. Tente em alguns minutos.");
+  if (!(await allowIp("ai_offer", 60, 3600))) return fail("Limite de sugestões atingido. Tente em alguns minutos.");
   const { r, result } = await buildEngine(restaurantId);
   const w = result.window;
   const windowLabel = `${formatDays(w.days)}, ${formatHours(w.startHour, w.endHour)}`;
@@ -200,7 +200,7 @@ export async function approveOfferAction(restaurantId: string, candidateId: stri
 export type KitResult = { kitId: string; copy: KitCopyOutput; usedFallback: boolean; pieces: { id: string; kind: string; code: string }[]; elapsedSeconds: number };
 
 export async function generateKitAction(restaurantId: string): Promise<({ ok: true } & KitResult) | Fail> {
-  if (!(await allowIp("ai_kit", 20, 3600))) return fail("Limite de kits atingido. Tente em alguns minutos.");
+  if (!(await allowIp("ai_kit", 60, 3600))) return fail("Limite de kits atingido. Tente em alguns minutos.");
   const r = await requireOwnedRestaurant(restaurantId);
   const [offer] = await sql<{ id: string; title: string; category: string | null }[]>`
     select id, title, category from offers where restaurant_id = ${restaurantId} and status = 'ativa' limit 1`;

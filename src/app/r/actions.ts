@@ -11,7 +11,7 @@ import { offerIsLiveNow } from "@/lib/restaurants";
 export async function recordScanAction(code: string) {
   if (!/^[A-Z0-9]{8}$/.test(code)) return;
   const { visitorHash } = await clientFingerprint();
-  if (!(await allowIp("scan", 20, 60))) return;
+  if (!(await allowIp("scan", 120, 60))) return;
   const b = await getPieceBundle({ code });
   if (!b) return;
   // um escaneamento por visitante por peça a cada 5 minutos (evita inflar com recarregamentos)
@@ -27,7 +27,7 @@ async function activeOfferFor(restaurantId: string) {
 
 export async function activateAction(code: string, input: { name?: string; consent?: boolean }): Promise<{ ok: true; activationId: string } | { ok: false; error: string }> {
   if (!/^[A-Z0-9]{8}$/.test(code)) return { ok: false, error: "QR inválido." };
-  if (!(await allowIp("activate", 5, 600))) return { ok: false, error: "Muitas ativações seguidas. Espere alguns minutos." };
+  if (!(await allowIp("activate", 60, 600))) return { ok: false, error: "Muitas ativações seguidas. Espere alguns minutos." };
   const b = await getPieceBundle({ code });
   if (!b) return { ok: false, error: "Este QR não existe mais." };
   const offer = b.offer.status === "ativa" ? b.offer : await activeOfferFor(b.restaurant.id);

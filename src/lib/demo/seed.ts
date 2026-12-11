@@ -327,5 +327,18 @@ export async function seedNetwork() {
   await insertMany("scans", scans, 1000);
   // códigos de resgate repetidos não podem coexistir sem uso no mesmo restaurante: os simulados já foram usados ou expiraram
   await insertMany("activations", activations, 1000);
+  await sql`insert into settings (key, value, updated_at) values ('network_seeded_at', ${sql.json(Date.now())}, now())
+            on conflict (key) do update set value = excluded.value, updated_at = now()`;
   return { restaurants: restaurants.length, scans: scans.length, activations: activations.length };
+}
+
+/** Recria a rede simulada se ela tiver mais de `maxAgeMs` (padrão 24 h). Seguro chamar várias vezes. */
+export async function reseedNetworkIfStale(maxAgeMs = 24 * 3600_000) {
+  const [row] = await sql<{ value: number }[]>`select value from settings where key = 'network_seeded_at'`;
+  const age = row ? Date.now() - Number(row.value) : Infinity;
+  if (age <= maxAgeMs) return null;
+  // marca antes, para duas visitas simultâneas não recriarem ao mesmo tempo
+  await sql`insert into settings (key, value, updated_at) values ('network_seeded_at', ${sql.json(Date.now())}, now())
+            on conflict (key) do update set value = excluded.value, updated_at = now()`;
+  return seedNetwork();
 }
