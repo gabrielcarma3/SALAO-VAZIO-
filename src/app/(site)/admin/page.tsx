@@ -1,56 +1,198 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Badge, Card, SectionTitle } from "@/components/ui";
 import { isAdmin } from "@/lib/auth/session";
 import { databaseStatus } from "@/lib/db/setup";
-import { hasDatabase } from "@/lib/db";
+import { hasDatabase, sql } from "@/lib/db";
 import { isMock } from "@/lib/ai/run";
+import { listPromptVersions } from "@/lib/ai/prompts";
+import { PROMPT_KEYS, PROMPT_LABELS } from "@/lib/ai/schemas";
+import { getSettings, SETTINGS_META } from "@/lib/settings";
+import { cn } from "@/lib/cn";
+import { num } from "@/lib/labels";
 import { ActionButton, LoginForm } from "./forms";
+import { PromptEditor, SettingsForm } from "./editors";
 import { reseedNetworkAction, resetDemoAction, setupAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
-export default async function AdminPage() {
+const TABS = [
+  { id: "prompts", label: "Prompts" },
+  { id: "travas", label: "Travas" },
+  { id: "log", label: "Log de IA" },
+  { id: "demo", label: "Demo e banco" },
+];
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; key?: string }> }) {
   if (!(await isAdmin())) {
     return (
       <div className="mx-auto max-w-sm px-4 py-20">
         <Card className="p-6">
           <p className="text-xl font-extrabold">Admin do Salão Ativo</p>
-          <p className="mt-1 mb-5 text-sm text-muted">Área do dono do produto: prompts, travas, log de IA e demo.</p>
+          <p className="mb-5 mt-1 text-sm text-muted">Área do dono do produto: prompts, travas, log de IA e demo.</p>
           <LoginForm />
         </Card>
       </div>
     );
   }
+  const sp = await searchParams;
   const db = hasDatabase() ? await databaseStatus() : { connected: false, ready: false, version: null, error: "DATABASE_URL ausente" };
+  const tab = db.ready ? sp.tab ?? "prompts" : "demo";
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <SectionTitle eyebrow="Admin" title="Painel do dono do produto" desc="Mude a solução sem tocar em código." />
-      <div className="mt-6 flex flex-wrap gap-2">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <SectionTitle eyebrow="Admin" title="Painel do dono do produto" desc="Mude a solução sem tocar em código: instruções da IA, travas financeiras e dados da demo." />
+      <div className="mt-5 flex flex-wrap gap-2">
         <Badge tone={db.ready ? "ok" : "warn"}>Banco: {db.ready ? `pronto (v${db.version})` : db.connected ? "conectado, não preparado" : "sem conexão"}</Badge>
-        <Badge tone={isMock() ? "warn" : "ok"}>IA: {isMock() ? "modo simulado (sem chave ou AI_MOCK=1)" : "Anthropic real"}</Badge>
+        <Badge tone={isMock() ? "warn" : "ok"}>IA: {isMock() ? "modo simulado" : "Anthropic real"}</Badge>
         <Badge>Região: {process.env.VERCEL_REGION ?? "local"}</Badge>
       </div>
       {"error" in db && db.error && <p className="mt-3 text-sm text-brand-700">Erro de conexão: {db.error}</p>}
 
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
-        <Card className="p-6">
-          <p className="font-bold">Preparar banco de dados</p>
-          <p className="mt-1 mb-4 text-sm text-muted">Cria as tabelas, as travas, os prompts v1, a demo e a rede simulada. Pode rodar de novo sem perder dados.</p>
-          <ActionButton action={setupAction} label="Preparar banco" pendingLabel="Preparando…" variant="primary" />
-        </Card>
-        <Card className="p-6">
-          <p className="font-bold">Zerar a demo</p>
-          <p className="mt-1 mb-4 text-sm text-muted">Apaga escaneamentos e resgates da Cantina da Márcia. Use antes de cada apresentação.</p>
-          <ActionButton action={resetDemoAction} label="Zerar demo" pendingLabel="Zerando…" variant="dark" confirm="Apagar os eventos da demo?" />
-        </Card>
-        <Card className="p-6">
-          <p className="font-bold">Recriar rede simulada</p>
-          <p className="mt-1 mb-4 text-sm text-muted">Gera de novo os 30 restaurantes fictícios e 4 semanas de histórico.</p>
-          <ActionButton action={reseedNetworkAction} label="Recriar rede" pendingLabel="Gerando…" confirm="Recriar os dados simulados da rede?" />
-        </Card>
+      <nav className="mt-6 flex gap-1 border-b border-line" aria-label="Seções do admin">
+        {TABS.map((t) => (
+          <Link key={t.id} href={`/admin?tab=${t.id}`} className={cn("-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold", tab === t.id ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink")}>
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mt-6">
+        {tab === "prompts" && <PromptsTab selected={sp.key} />}
+        {tab === "travas" && <TravasTab />}
+        {tab === "log" && <LogTab />}
+        {tab === "demo" && <DemoTab />}
       </div>
+    </div>
+  );
+}
+
+async function PromptsTab({ selected }: { selected?: string }) {
+  const key = (PROMPT_KEYS as readonly string[]).includes(selected ?? "") ? (selected as (typeof PROMPT_KEYS)[number]) : "kit_copy";
+  const versions = await listPromptVersions(key);
+  return (
+    <div className="grid gap-4 md:grid-cols-[240px_1fr]">
+      <Card className="h-fit p-2">
+        {PROMPT_KEYS.map((k) => (
+          <Link key={k} href={`/admin?tab=prompts&key=${k}`} className={cn("block rounded-xl px-3 py-2.5 text-sm font-semibold", k === key ? "bg-brand-50 text-brand-700" : "text-ink-soft hover:bg-black/5")}>
+            {PROMPT_LABELS[k]}
+          </Link>
+        ))}
+        <p className="px-3 pb-2 pt-3 text-[11px] leading-snug text-muted">O formato de saída de cada prompt é fixo no código: editar instruções nunca quebra a tela.</p>
+      </Card>
+      <PromptEditor
+        promptKey={key}
+        label={PROMPT_LABELS[key]}
+        versions={versions.map((v) => ({
+          id: v.id,
+          version: v.version,
+          model: v.model,
+          temperature: v.temperature,
+          system: v.system_prompt,
+          template: v.user_template,
+          notes: v.notes,
+          active: v.is_active,
+          tested: Boolean(v.last_test_ok_at),
+          createdAt: v.created_at.toISOString(),
+        }))}
+      />
+    </div>
+  );
+}
+
+async function TravasTab() {
+  const s = await getSettings();
+  return (
+    <Card className="max-w-2xl p-6">
+      <p className="font-bold">Travas financeiras e premissas</p>
+      <p className="mb-5 mt-1 text-sm text-muted">São aplicadas por código antes de a IA ver qualquer oferta.</p>
+      <SettingsForm values={s} meta={SETTINGS_META} />
+    </Card>
+  );
+}
+
+async function LogTab() {
+  const [agg] = await sql<{ runs: number; cost: number; p50: number | null; p95: number | null; valid: number | null; fallback: number | null }[]>`
+    select count(*)::int as runs, coalesce(sum(cost_usd),0)::float as cost,
+      percentile_cont(0.5) within group (order by latency_ms)::float as p50,
+      percentile_cont(0.95) within group (order by latency_ms)::float as p95,
+      avg(schema_valid::int)::float as valid, avg(used_fallback::int)::float as fallback
+    from ai_runs where created_at > now() - interval '30 days'`;
+  const [quality] = await sql<{ items: number; edited: number; negatives: number }[]>`
+    select (select count(*)::int from menu_items mi join restaurants r on r.id = mi.restaurant_id where not r.is_seed and not r.is_demo) as items,
+           (select count(*)::int from menu_items mi join restaurants r on r.id = mi.restaurant_id where not r.is_seed and not r.is_demo and mi.edited_by_owner) as edited,
+           (select count(*)::int from offers where margin_pct < 0) as negatives`;
+  const runs = await sql<{ key: string; model: string; latency_ms: number; cost_usd: number | null; schema_valid: boolean; retried: boolean; used_fallback: boolean; error: string | null; created_at: Date; version: number | null }[]>`
+    select ar.key, ar.model, ar.latency_ms, ar.cost_usd::float as cost_usd, ar.schema_valid, ar.retried, ar.used_fallback, ar.error, ar.created_at, pv.version
+    from ai_runs ar left join prompt_versions pv on pv.id = ar.prompt_version_id
+    order by ar.created_at desc limit 40`;
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-5">
+        <Mini label="Chamadas (30 dias)" value={num(agg.runs)} />
+        <Mini label="Custo total" value={`US$ ${agg.cost.toFixed(4)}`} />
+        <Mini label="Latência p50 / p95" value={agg.p50 ? `${(agg.p50 / 1000).toFixed(1)}s / ${(agg.p95! / 1000).toFixed(1)}s` : "—"} />
+        <Mini label="Saídas válidas" value={agg.valid != null ? `${Math.round(agg.valid * 100)}%` : "—"} />
+        <Mini label="Itens do cardápio corrigidos pelo dono" value={quality.items ? `${Math.round((quality.edited / quality.items) * 100)}%` : "—"} />
+      </div>
+      <p className="text-sm text-muted">Ofertas com margem negativa já criadas: <strong className={quality.negatives ? "text-brand" : "text-ok"}>{quality.negatives}</strong> (a trava garante zero).</p>
+      <Card className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-paper text-left text-xs uppercase tracking-wider text-muted">
+            <tr>
+              <th className="px-4 py-2">Quando</th><th className="px-3 py-2">Prompt</th><th className="px-3 py-2">Modelo</th>
+              <th className="px-3 py-2 text-right">Latência</th><th className="px-3 py-2 text-right">Custo</th><th className="px-4 py-2">Resultado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((r, i) => (
+              <tr key={i} className="border-t border-line">
+                <td className="px-4 py-2 text-muted tabular">{r.created_at.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "medium" })}</td>
+                <td className="px-3 py-2 font-semibold">{r.key}{r.version ? ` · v${r.version}` : ""}</td>
+                <td className="px-3 py-2 text-muted">{r.model}</td>
+                <td className="px-3 py-2 text-right tabular">{(r.latency_ms / 1000).toFixed(1)}s</td>
+                <td className="px-3 py-2 text-right tabular">{r.cost_usd != null ? `$${r.cost_usd.toFixed(5)}` : "—"}</td>
+                <td className="px-4 py-2">
+                  {r.used_fallback ? <Badge tone="warn" title={r.error ?? ""}>fallback</Badge> : r.retried ? <Badge>válida após nova tentativa</Badge> : <Badge tone="ok">válida</Badge>}
+                </td>
+              </tr>
+            ))}
+            {runs.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-muted">Nenhuma chamada ainda.</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: string }) {
+  return (
+    <Card className="p-4">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 text-xl font-extrabold tabular">{value}</p>
+    </Card>
+  );
+}
+
+function DemoTab() {
+  return (
+    <div className="grid gap-4 md:grid-cols-3">
+      <Card className="p-6">
+        <p className="font-bold">Preparar banco de dados</p>
+        <p className="mb-4 mt-1 text-sm text-muted">Cria as tabelas, as travas, os prompts v1, a demo e a rede simulada. Pode rodar de novo sem perder dados.</p>
+        <ActionButton action={setupAction} label="Preparar banco" pendingLabel="Preparando…" variant="primary" />
+      </Card>
+      <Card className="p-6">
+        <p className="font-bold">Zerar a demo</p>
+        <p className="mb-4 mt-1 text-sm text-muted">Apaga escaneamentos e resgates da Cantina da Márcia. Use antes de cada apresentação.</p>
+        <ActionButton action={resetDemoAction} label="Zerar demo" pendingLabel="Zerando…" variant="dark" confirm="Apagar os eventos da demo?" />
+      </Card>
+      <Card className="p-6">
+        <p className="font-bold">Recriar rede simulada</p>
+        <p className="mb-4 mt-1 text-sm text-muted">Gera de novo os 30 restaurantes fictícios e 4 semanas de histórico.</p>
+        <ActionButton action={reseedNetworkAction} label="Recriar rede" pendingLabel="Gerando…" confirm="Recriar os dados simulados da rede?" />
+      </Card>
     </div>
   );
 }

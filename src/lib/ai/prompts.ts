@@ -25,7 +25,7 @@ export function clearPromptCache() {
 
 export async function getActivePrompt(key: PromptKey): Promise<PromptVersion> {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < 60_000) return hit.v;
+  if (hit && Date.now() - hit.at < 5_000) return hit.v;
   const [row] = await sql<PromptVersion[]>`
     select id, key, version, model, temperature::float as temperature, system_prompt, user_template, notes,
            is_active, last_test_ok_at, created_at

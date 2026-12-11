@@ -12,7 +12,7 @@
 | F4 Kit | ✅ | Textos da IA, impressão A6/A5, story PNG, modo apresentação, gerar novo kit |
 | F5 Cliente + caixa | ✅ | /r/[code], conta iFood simulada, código com validade, caixa, celular atualiza sozinho |
 | F6 Painel + rede | ✅ | Painel ao vivo (polling 2 s), funil, por peça, feed, análise da IA |
-| F7 Admin | 🟡 básico | falta prompts, travas, log |
+| F7 Admin | ✅ | Prompts versionados (testar → ativar → voltar), travas editáveis, log de IA com custo e latência, demo e banco |
 | F8 Blindagem | ⏳ | |
 | F9 Apresentação | ⏳ | |
 
