@@ -688,6 +688,8 @@ Manter `docs/PROMPTS_CHANGELOG.md`: para cada versão, **o que mudou, por quê, 
 | 7 | **Modelos por apelido** em `prompt_versions.model`: `smart` → `AI_MODEL_SMART` (padrão `claude-sonnet-5-5`), `fast` → `AI_MODEL_FAST` (padrão `claude-haiku-5-5`) | Trocar modelo sem migração; preços em `src/lib/ai/pricing.ts` (conferidos em 10/12/2026: Sonnet 5.5 US$ 2/10, Haiku 5.5 US$ 0,10/0,50 por milhão) |
 | 8 | **Modo IA simulado automático** quando `AI_MOCK=1` **ou** sem `ANTHROPIC_API_KEY` | O app nunca quebra por falta de chave; o /admin mostra o modo atual |
 | 9 | **Custo de IA na visão iFood só conta restaurantes reais** (não simulados) | Honestidade: o número "medido" é medido de verdade |
+| 11 | **Nada toca o banco quando um módulo é carregado** (sem `sql\`...\`` em constante de topo) | O build do Vercel carrega os módulos sem banco; foi a causa do 1º deploy com erro |
+| 12 | **URL do banco aceita `DATABASE_URL` ou qualquer `*POSTGRES_URL`** da integração (com ou sem prefixo) | A integração Vercel + Supabase pode criar as variáveis com prefixo |
 | 10 | **Estimativa de oferta** = horas vazias × lugares × ocupação extra × atratividade × ticket com desconto × margem; atratividade = 0,6 + 2 × desconto equivalente (+0,2 no 2 por 1) | Premissas simples, exibidas na tela, testadas em `tests/unit/engine.test.ts` |
 
 ### Variáveis de ambiente (v1.2)

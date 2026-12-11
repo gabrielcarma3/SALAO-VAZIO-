@@ -48,7 +48,8 @@ export type Offer = {
   created_at: Date;
 };
 
-const R_COLS = sql`id, name, slug, kind, neighborhood, city, seats, avg_ticket_cents, cmv_pct::float as cmv_pct, idle_slots, tone, is_demo, onboarding_started_at, created_at`;
+// função (e não constante): nada pode tocar o banco quando o módulo é carregado, nem no build
+const R_COLS = () => sql`id, name, slug, kind, neighborhood, city, seats, avg_ticket_cents, cmv_pct::float as cmv_pct, idle_slots, tone, is_demo, onboarding_started_at, created_at`;
 
 export class NotOwnerError extends Error {
   constructor() {
@@ -61,7 +62,7 @@ export async function getOwnedRestaurant(id?: string | null): Promise<Restaurant
   const grants = await getOwnerGrants();
   const grant = id ? grants.find((g) => g.id === id) : grants[0];
   if (!grant) return null;
-  const [r] = await sql<Restaurant[]>`select ${R_COLS} from restaurants where id = ${grant.id} and owner_token_hash = ${sha256(grant.t)}`;
+  const [r] = await sql<Restaurant[]>`select ${R_COLS()} from restaurants where id = ${grant.id} and owner_token_hash = ${sha256(grant.t)}`;
   return r ?? null;
 }
 

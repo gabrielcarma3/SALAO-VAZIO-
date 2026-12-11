@@ -3,7 +3,6 @@
 export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_SQL = /* sql */ `
-create extension if not exists pgcrypto;
 
 create table if not exists restaurants (
   id uuid primary key default gen_random_uuid(),

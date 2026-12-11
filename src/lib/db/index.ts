@@ -10,7 +10,7 @@ declare global {
 
 function getSql(): postgres.Sql {
   if (globalThis.__sql) return globalThis.__sql;
-  const raw = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  const raw = databaseUrl();
   if (!raw) throw new Error("DATABASE_URL não configurada");
   // A integração Vercel + Supabase adiciona parâmetros que o Postgres não reconhece (ex.: supa, pgbouncer).
   const u = new URL(raw);
@@ -28,8 +28,20 @@ function getSql(): postgres.Sql {
   return globalThis.__sql;
 }
 
+/**
+ * URL do banco. Aceita DATABASE_URL ou as variáveis criadas pela integração Vercel + Supabase,
+ * com ou sem prefixo (POSTGRES_URL, SUPABASE_POSTGRES_URL, STORAGE_POSTGRES_URL...). Prefere a conexão com pooler.
+ */
+export function databaseUrl(): string | undefined {
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  const keys = Object.keys(process.env);
+  const pooled = keys.find((k) => /(^|_)POSTGRES_URL$/.test(k) && process.env[k]);
+  const anyPg = keys.find((k) => /(^|_)POSTGRES_URL_NON_POOLING$/.test(k) && process.env[k]);
+  return (pooled && process.env[pooled]) || (anyPg && process.env[anyPg]) || undefined;
+}
+
 export function hasDatabase() {
-  return Boolean(process.env.DATABASE_URL ?? process.env.POSTGRES_URL);
+  return Boolean(databaseUrl());
 }
 
 // Proxy preguiçoso: a conexão só é criada na primeira consulta (o build não precisa do banco).
