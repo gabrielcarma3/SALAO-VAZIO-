@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Badge, Card, SectionTitle } from "@/components/ui";
 import { isAdmin } from "@/lib/auth/session";
 import { databaseStatus } from "@/lib/db/setup";
-import { hasDatabase, sql } from "@/lib/db";
+import { hasDatabase, sql, withDbRetry } from "@/lib/db";
 import { isMock } from "@/lib/ai/run";
 import { listPromptVersions } from "@/lib/ai/prompts";
 import { PROMPT_KEYS, PROMPT_LABELS } from "@/lib/ai/schemas";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { num } from "@/lib/labels";
 import { ActionButton, LoginForm } from "./forms";
 import { PromptEditor, SettingsForm } from "./editors";
-import { reseedNetworkAction, resetDemoAction, setupAction } from "./actions";
+import { deleteLiveRestaurantAction, reseedNetworkAction, resetDemoAction, setupAction } from "./actions";
 import { EvalRunner } from "./eval-runner";
 import { SCHEMA_VERSION } from "@/lib/db/schema.sql";
 import { EVAL_VARIANTS } from "@/lib/ai/eval";
@@ -187,8 +187,9 @@ function Mini({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DemoTab() {
+async function DemoTab() {
   return (
+    <div className="space-y-4">
     <div className="grid gap-4 md:grid-cols-3">
       <Card className="p-6">
         <p className="font-bold">Preparar banco de dados</p>
@@ -206,6 +207,51 @@ function DemoTab() {
         <ActionButton action={reseedNetworkAction} label="Recriar rede" pendingLabel="Gerando…" confirm="Recriar os dados simulados da rede?" />
       </Card>
     </div>
+    <LiveRestaurants />
+    </div>
+  );
+}
+
+async function LiveRestaurants() {
+  type Row = { id: string; name: string; kind: string; neighborhood: string; city: string; created_at: Date; kits: number; activations: number };
+  let rows: Row[] = [];
+  try {
+    rows = await withDbRetry(
+      () => sql<Row[]>`
+        select r.id, r.name, r.kind, r.neighborhood, r.city, r.created_at,
+          (select count(*)::int from kits k where k.restaurant_id = r.id) as kits,
+          (select count(*)::int from activations a where a.restaurant_id = r.id) as activations
+        from restaurants r where not r.is_demo and not r.is_seed
+        order by r.created_at desc limit 60`,
+    );
+  } catch {
+    return null;
+  }
+  const fmt = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return (
+    <Card className="p-6">
+      <p className="font-bold">Restaurantes criados ao vivo ({rows.length})</p>
+      <p className="mb-4 mt-1 text-sm text-muted">
+        Criados por quem testou o link (você e os avaliadores). Aparecem na Visão iFood como &quot;ao vivo&quot;. Apague os seus testes antes de enviar o link; a demo e a rede simulada não podem ser apagadas aqui.
+      </p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">Nenhum ainda.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <p className="font-semibold">{r.name}</p>
+                <p className="text-xs text-muted">
+                  {r.neighborhood}, {r.city} · criado em {fmt.format(new Date(r.created_at))} · {r.kits ? "com kit" : "sem kit"} · {r.activations} ativações
+                </p>
+              </div>
+              <ActionButton action={deleteLiveRestaurantAction.bind(null, r.id)} label="Apagar" pendingLabel="Apagando…" confirm={`Apagar "${r.name}" e todos os dados dele?`} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

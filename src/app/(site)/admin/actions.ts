@@ -66,6 +66,15 @@ export async function reseedNetworkAction(): Promise<ActionState> {
   return { ok: true, message: `Rede simulada recriada: ${r.restaurants} restaurantes, ${r.scans} escaneamentos, ${r.activations} ativações.` };
 }
 
+export async function deleteLiveRestaurantAction(id: string): Promise<ActionState> {
+  await guard();
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, message: "Restaurante inválido." };
+  // só restaurantes criados ao vivo: a demo e a rede simulada ficam protegidas
+  const gone = await sql`delete from restaurants where id = ${id} and not is_demo and not is_seed returning name`;
+  revalidatePath("/", "layout");
+  return gone.length ? { ok: true, message: `"${gone[0].name}" apagado.` } : { ok: false, message: "Não encontrado (ou é da demo/rede simulada)." };
+}
+
 // ---------------- Prompts ----------------
 
 const newVersionInput = z.object({
