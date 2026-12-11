@@ -4,30 +4,16 @@ import { allowIp } from "@/lib/ratelimit";
 import { getActivePrompt } from "@/lib/ai/prompts";
 import { anthropic, buildMessages, isMock, logRun } from "@/lib/ai/run";
 import { resolveModel } from "@/lib/ai/pricing";
-import { menuSchema, type MenuOutput } from "@/lib/ai/schemas";
+import { menuSchema } from "@/lib/ai/schemas";
+import { MAX_MENU_ITEMS, sanitizeMenu } from "@/lib/ai/menu-sanitize";
 import { demoMenuAsOutput, findDemoMenu } from "@/lib/demo/menus";
 import { KIND_LABEL } from "@/lib/labels";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
-
-type Item = MenuOutput["items"][number];
-
-function clean(items: Partial<Item>[]): Item[] {
-  const seen = new Set<string>();
-  const out: Item[] = [];
-  for (const it of items) {
-    if (!it?.name || !it.category || !it.confidence) continue;
-    const key = it.name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ name: it.name, description: it.description ?? null, category: it.category, price_brl: it.price_brl ?? null, confidence: it.confidence });
-  }
-  return out;
-}
 
 /** Lê a foto do cardápio e devolve os itens em streaming (NDJSON). Nada é salvo aqui: o dono confere antes. */
 export async function POST(req: Request) {
@@ -56,12 +42,13 @@ export async function POST(req: Request) {
   const stream = new ReadableStream({
     async start(controller) {
       const send = (obj: unknown) => controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
-      const finishWithCache = async (reason: string) => {
+      const finishWithCache = async (reason: string, hint?: string) => {
         if (demo) {
           const out = demoMenuAsOutput(demo);
           send({ type: "done", items: out.items, warnings: [], usedFallback: true, cached: true });
         } else {
-          send({ type: "error", message: "Não consegui ler este cardápio. Tente uma foto mais nítida, de frente e com boa luz, ou adicione os itens à mão." });
+          const base = "Não consegui ler itens nesta foto. Tente uma foto mais nítida, de frente e com boa luz, ou digite os itens à mão.";
+          send({ type: "error", message: hint ? `${hint} ${base}` : base });
         }
         await logRun({ key: "menu_extraction", promptVersionId: prompt.id, restaurantId, model, latencyMs: Date.now() - started, schemaValid: false, retried: false, usedFallback: Boolean(demo), error: reason });
       };
@@ -86,29 +73,63 @@ export async function POST(req: Request) {
           temperature: Number(prompt.temperature),
           output: Output.object({ schema: menuSchema }),
           maxRetries: 1,
-          timeout: 50_000,
+          timeout: 100_000,
           onError: () => {},
         });
 
         let lastSent = 0;
         let lastCount = 0;
-        for await (const partial of result.partialOutputStream) {
-          const items = clean((partial?.items ?? []) as Partial<Item>[]);
-          // envia só itens completos (o último pode estar pela metade), no máximo a cada 120 ms
-          const complete = items.slice(0, Math.max(0, items.length - 1));
-          if (complete.length > lastCount && Date.now() - lastSent > 120) {
-            send({ type: "partial", items: complete });
-            lastSent = Date.now();
-            lastCount = complete.length;
+        let lastRaw: unknown = null;
+        let streamFinished = false;
+        try {
+          for await (const partial of result.partialOutputStream) {
+            lastRaw = partial;
+            const items = sanitizeMenu(partial).items;
+            // envia só itens completos (o último pode estar pela metade), no máximo a cada 120 ms
+            const complete = items.slice(0, Math.max(0, items.length - 1));
+            if (complete.length > lastCount && Date.now() - lastSent > 120) {
+              send({ type: "partial", items: complete });
+              lastSent = Date.now();
+              lastCount = complete.length;
+            }
           }
+          streamFinished = true;
+        } catch {
+          // tempo esgotado ou conexão caiu: aproveitamos o que já foi lido
         }
-        const final = await result.output;
-        const parsed = menuSchema.safeParse(final);
-        if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join("; "));
-        const usage = await result.usage;
-        const items = clean(parsed.data.items);
-        send({ type: "done", items, warnings: parsed.data.warnings, usedFallback: false, cached: false });
-        await logRun({ key: "menu_extraction", promptVersionId: prompt.id, restaurantId, model, inputTokens: usage?.inputTokens, outputTokens: usage?.outputTokens, latencyMs: Date.now() - started, schemaValid: true, retried: false, usedFallback: false });
+
+        // Saída completa e válida? Ótimo. Se não (cardápio enorme, descrição longa, leitura interrompida),
+        // salvamos o que foi lido em vez de jogar tudo fora: o dono confere a tabela de qualquer jeito.
+        const final = await Promise.resolve(result.output).catch(() => null);
+        const schemaValid = final != null && menuSchema.safeParse(final).success;
+        const source = final ?? lastRaw;
+        const sane = sanitizeMenu(source);
+        const interrupted = final == null && !streamFinished;
+        const items = interrupted ? sane.items.slice(0, -1) : sane.items;
+        const warnings = [...sane.warnings];
+        if (interrupted) warnings.unshift("A leitura parou antes do fim. Confira se faltou algum item e adicione à mão.");
+        if (sane.truncated) warnings.unshift(`Cardápio muito grande: mostramos os primeiros ${MAX_MENU_ITEMS} itens.`);
+
+        if (!items.length) {
+          await finishWithCache(interrupted ? "interrompido sem itens" : "nenhum item lido", sane.warnings[0]);
+          controller.close();
+          return;
+        }
+        const usage = await Promise.resolve(result.usage).catch(() => undefined);
+        send({ type: "done", items, warnings: warnings.slice(0, 5), usedFallback: false, cached: false });
+        await logRun({
+          key: "menu_extraction",
+          promptVersionId: prompt.id,
+          restaurantId,
+          model,
+          inputTokens: usage?.inputTokens,
+          outputTokens: usage?.outputTokens,
+          latencyMs: Date.now() - started,
+          schemaValid,
+          retried: false,
+          usedFallback: !schemaValid,
+          error: schemaValid ? undefined : interrupted ? "leitura interrompida; itens aproveitados" : "saída fora do formato; itens aproveitados",
+        });
       } catch (e) {
         await finishWithCache(e instanceof Error ? e.message : String(e));
       }

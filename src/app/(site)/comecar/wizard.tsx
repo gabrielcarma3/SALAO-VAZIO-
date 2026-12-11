@@ -298,7 +298,9 @@ function StepHorarios({ restaurantId, kind, onBack, onDone }: { restaurantId: st
 
 /* ---------------- 3. Cardápio ---------------- */
 async function compressImage(file: Blob, max = 1600): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await createImageBitmap(file).catch(() => {
+    throw new Error("Não consegui abrir esta imagem. Use uma foto JPG ou PNG (se for PDF, tire um print da tela).");
+  });
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bmp.width * scale);
@@ -343,6 +345,7 @@ function StepCardapio({ restaurantId, kind, onBack, onDone }: { restaurantId: st
     setCached(false);
     setPreview(URL.createObjectURL(blob));
     setPhase("reading");
+    let got = 0;
     try {
       const img = await compressImage(blob);
       const fd = new FormData();
@@ -367,8 +370,12 @@ function StepCardapio({ restaurantId, kind, onBack, onDone }: { restaurantId: st
         for (const line of lines) {
           if (!line.trim()) continue;
           const ev = JSON.parse(line);
-          if (ev.type === "partial") setRows(ev.items.map(toRow));
+          if (ev.type === "partial") {
+            got = ev.items.length;
+            setRows(ev.items.map(toRow));
+          }
           if (ev.type === "done") {
+            got = ev.items.length;
             setRows(ev.items.map(toRow));
             setWarnings(ev.warnings ?? []);
             setCached(Boolean(ev.cached));
@@ -380,7 +387,8 @@ function StepCardapio({ restaurantId, kind, onBack, onDone }: { restaurantId: st
       setPhase("review");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível ler o cardápio.");
-      setPhase(rows.length ? "review" : "choose");
+      // se algo já foi lido, mantém na tabela para o dono conferir e completar
+      setPhase(got ? "review" : "choose");
     }
   }
 
@@ -399,7 +407,6 @@ function StepCardapio({ restaurantId, kind, onBack, onDone }: { restaurantId: st
                 ref={fileRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                capture="environment"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -437,6 +444,21 @@ function StepCardapio({ restaurantId, kind, onBack, onDone }: { restaurantId: st
           </div>
         </Card>
         <ErrorNote text={error} />
+        {error && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            onClick={() => {
+              setError(null);
+              setRows([{ key: `r${keySeq++}`, name: "Novo item", description: null, category: "principal", priceCents: null, confidence: "alta", edited: true }]);
+              setPhase("review");
+            }}
+          >
+            <Plus className="size-4" /> Digitar os itens à mão
+          </Button>
+        )}
         <Nav onBack={onBack}>
           <span />
         </Nav>
