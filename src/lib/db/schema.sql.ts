@@ -1,6 +1,6 @@
 // Esquema do banco (Postgres / Supabase). Aplicado pelo botão "Preparar banco" no /admin
 // ou por `npm run db:migrate` em desenvolvimento. Idempotente: pode rodar mais de uma vez.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3; // v3: proposta de prompt menu_extraction v2
 
 export const SCHEMA_SQL = /* sql */ `
 

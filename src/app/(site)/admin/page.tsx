@@ -227,6 +227,7 @@ async function EvalTab() {
         </p>
         <EvalRunner versions={versions.map((v) => ({ id: v.id, version: v.version, active: v.is_active }))} />
       </Card>
+      <LastEvalMistakes />
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-paper text-left text-xs uppercase tracking-wider text-muted">
@@ -254,5 +255,50 @@ async function EvalTab() {
         </table>
       </Card>
     </div>
+  );
+}
+
+const MISTAKE_LABEL: Record<string, string> = {
+  faltou: "não encontrou",
+  categoria: "categoria",
+  preco: "preço diferente",
+  inventou_preco: "inventou preço",
+  extra: "item a mais",
+};
+
+async function LastEvalMistakes() {
+  let row: { version: number | null; results: { image: string; label: string; mistakes?: { item: string; kind: string; expected?: string; got?: string }[] }[] } | undefined;
+  try {
+    [row] = await sql`select version, results from eval_runs where model <> 'simulado' order by created_at desc limit 1`;
+  } catch {
+    return null;
+  }
+  if (!row) return null;
+  const withMistakes = row.results.filter((r) => r.mistakes && r.mistakes.length);
+  if (!row.results.some((r) => r.mistakes)) return null; // avaliação antiga, sem detalhes
+  return (
+    <Card className="p-6">
+      <p className="font-bold">Onde a v{row.version} errou na última avaliação</p>
+      {withMistakes.length === 0 ? (
+        <p className="mt-2 text-sm text-ok">Nenhum erro nas 9 fotos.</p>
+      ) : (
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {withMistakes.map((r) => (
+            <div key={r.image} className="rounded-xl border border-line p-3 text-sm">
+              <p className="font-semibold">{r.image.split("--")[0].replace(/-/g, " ")} · <span className="font-normal text-muted">{r.label}</span></p>
+              <ul className="mt-1.5 space-y-1">
+                {r.mistakes!.map((m, i) => (
+                  <li key={i} className="flex flex-wrap items-baseline gap-1.5">
+                    <Badge tone={m.kind === "inventou_preco" ? "brand" : "warn"}>{MISTAKE_LABEL[m.kind] ?? m.kind}</Badge>
+                    <span>{m.item}</span>
+                    {m.expected && <span className="text-muted">· esperado: {m.expected} · veio: {m.got}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }

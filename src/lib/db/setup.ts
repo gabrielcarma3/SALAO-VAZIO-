@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "@/lib/db";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema.sql";
-import { DEFAULT_PROMPTS } from "@/lib/ai/defaults";
+import { DEFAULT_PROMPTS, PROMPT_PROPOSALS } from "@/lib/ai/defaults";
 import { DEFAULT_APP_SETTINGS } from "@/lib/settings";
 import { DEMO_SLUG, seedDemoRestaurant, seedNetwork } from "@/lib/demo/seed";
 import { clearPromptCache } from "@/lib/ai/prompts";
@@ -24,6 +24,15 @@ export async function setupDatabase(opts: { reseedNetwork?: boolean } = {}) {
     if (!exists) {
       await sql`insert into prompt_versions (key, version, model, temperature, system_prompt, user_template, notes, is_active, last_test_ok_at)
                 values (${p.key}, 1, ${p.model}, ${p.temperature}, ${p.system}, ${p.template}, ${p.notes}, true, now())`;
+    }
+  }
+  for (const p of PROMPT_PROPOSALS) {
+    const [exists] = await sql`select 1 from prompt_versions where key = ${p.key} and notes = ${p.notes} limit 1`;
+    if (!exists) {
+      const [{ next }] = await sql<{ next: number }[]>`select coalesce(max(version), 0) + 1 as next from prompt_versions where key = ${p.key}`;
+      await sql`insert into prompt_versions (key, version, model, temperature, system_prompt, user_template, notes, is_active)
+                values (${p.key}, ${next}, ${p.model}, ${p.temperature}, ${p.system}, ${p.template}, ${p.notes}, false)`;
+      log.push(`Proposta de nova versão criada para ${p.key} (v${next}, inativa: teste antes de ativar)`);
     }
   }
   clearPromptCache();
