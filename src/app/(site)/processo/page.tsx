@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Bot, Database, FileCode2, ShieldAlert, Workflow } from "lucide-react";
 import { Badge, Card, SectionTitle } from "@/components/ui";
-import { hasDatabase, sql } from "@/lib/db";
+import { hasDatabase, sql, withDbRetry } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Como foi feito" };
@@ -10,13 +10,15 @@ type EvalRow = { version: number | null; model: string | null; summary: { names:
 
 async function liveNumbers() {
   if (!hasDatabase()) return null;
-  try {
+  return withDbRetry(liveNumbersRaw).catch(() => null);
+}
+
+async function liveNumbersRaw() {
+  {
     const [ai] = await sql<{ runs: number; cost: number; valid: number | null; fallback: number | null }[]>`
       select count(*)::int as runs, coalesce(sum(cost_usd),0)::float as cost, avg(schema_valid::int)::float as valid, avg(used_fallback::int)::float as fallback from ai_runs where model <> 'mock'`;
     const evals = await sql<EvalRow[]>`select version, model, summary, created_at from eval_runs where model <> 'simulado' order by created_at desc limit 6`.catch(() => [] as EvalRow[]);
     return { ai, evals };
-  } catch {
-    return null;
   }
 }
 

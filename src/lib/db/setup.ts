@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "@/lib/db";
+import { sql, withDbRetry } from "@/lib/db";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema.sql";
 import { DEFAULT_PROMPTS, PROMPT_PROPOSALS } from "@/lib/ai/defaults";
 import { DEFAULT_APP_SETTINGS } from "@/lib/settings";
@@ -54,11 +54,15 @@ export async function setupDatabase(opts: { reseedNetwork?: boolean } = {}) {
 
 export async function databaseStatus() {
   try {
-    const [meta] = await sql<{ version: number }[]>`select version from schema_meta where id = 1`;
-    return { connected: true, ready: Boolean(meta), version: meta?.version ?? null };
+    return await withDbRetry(databaseStatusRaw);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     const missingTable = /relation .* does not exist/.test(msg);
-    return { connected: missingTable, ready: false, version: null, error: missingTable ? null : msg };
+    return { connected: missingTable, ready: false, version: null as number | null, error: missingTable ? null : msg };
   }
+}
+
+async function databaseStatusRaw(): Promise<{ connected: boolean; ready: boolean; version: number | null; error?: string | null }> {
+  const [meta] = await sql<{ version: number }[]>`select version from schema_meta where id = 1`;
+  return { connected: true, ready: Boolean(meta), version: meta?.version ?? null };
 }

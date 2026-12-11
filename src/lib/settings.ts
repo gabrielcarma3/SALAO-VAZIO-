@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "@/lib/db";
+import { sql, withDbRetry } from "@/lib/db";
 
 export type AppSettings = {
   max_discount_pct: number;
@@ -26,7 +26,7 @@ export const SETTINGS_META: Record<keyof AppSettings, { label: string; help: str
 };
 
 export async function getSettings(): Promise<AppSettings> {
-  const rows = await sql<{ key: string; value: unknown }[]>`select key, value from settings`;
+  const rows = await withDbRetry(() => sql<{ key: string; value: unknown }[]>`select key, value from settings`);
   const out = { ...DEFAULT_APP_SETTINGS };
   for (const r of rows) {
     if (r.key in out && typeof r.value === "number") (out as Record<string, number>)[r.key] = r.value;

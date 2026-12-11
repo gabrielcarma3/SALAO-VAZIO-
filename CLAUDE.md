@@ -690,6 +690,8 @@ Manter `docs/PROMPTS_CHANGELOG.md`: para cada versão, **o que mudou, por quê, 
 | 9 | **Custo de IA na visão iFood só conta restaurantes reais** (não simulados) | Honestidade: o número "medido" é medido de verdade |
 | 11 | **Nada toca o banco quando um módulo é carregado** (sem `sql\`...\`` em constante de topo) | O build do Vercel carrega os módulos sem banco; foi a causa do 1º deploy com erro |
 | 12 | **URL do banco aceita `DATABASE_URL` ou qualquer `*POSTGRES_URL`** da integração (com ou sem prefixo) | A integração Vercel + Supabase pode criar as variáveis com prefixo |
+| 13 | **Cliente do banco recriado após 15 s parado + leituras de página com limite de 8 s e nova tentativa** (`withDbRetry`) | O pooler do Supabase fecha conexões ociosas; reaproveitar uma morta deixava a navegação pendurada sem erro ("o botão parou de funcionar") |
+| 14 | **`loading.tsx` e `error.tsx` no grupo `(site)`** | O clique sempre dá retorno visual; uma falha tenta de novo sozinha |
 | 10 | **Estimativa de oferta** = horas vazias × lugares × ocupação extra × atratividade × ticket com desconto × margem; atratividade = 0,6 + 2 × desconto equivalente (+0,2 no 2 por 1) | Premissas simples, exibidas na tela, testadas em `tests/unit/engine.test.ts` |
 
 ### Variáveis de ambiente (v1.2)

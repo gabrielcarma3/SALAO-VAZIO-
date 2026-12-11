@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "@/lib/db";
+import { sql, withDbRetry } from "@/lib/db";
 
 // Todas as métricas são calculadas em SQL. A IA só recebe números prontos.
 
@@ -13,7 +13,7 @@ export type RestaurantMetrics = {
   byPiece: { kind: string; code: string; scans: number; activations: number; redemptions: number }[];
 };
 
-export async function restaurantMetrics(restaurantId: string, days = 7): Promise<RestaurantMetrics> {
+async function restaurantMetricsRaw(restaurantId: string, days = 7): Promise<RestaurantMetrics> {
   const [cur] = await sql<{ scans: number; activations: number; redemptions: number; revenue: number; new_customers: number }[]>`
     select
       (select count(*)::int from scans where restaurant_id = ${restaurantId} and created_at > now() - make_interval(days => ${days})) as scans,
@@ -49,7 +49,7 @@ export async function restaurantMetrics(restaurantId: string, days = 7): Promise
 
 export type FeedEvent = { id: string; type: "scan" | "activation" | "redemption"; piece: string; isNew: boolean | null; at: string };
 
-export async function restaurantFeed(restaurantId: string, limit = 20): Promise<FeedEvent[]> {
+async function restaurantFeedRaw(restaurantId: string, limit = 20): Promise<FeedEvent[]> {
   const rows = await sql<{ id: string; type: FeedEvent["type"]; piece: string; is_new: boolean | null; at: Date }[]>`
     (select 's' || s.id::text as id, 'scan' as type, p.kind as piece, null::boolean as is_new, s.created_at as at
        from scans s join kit_pieces p on p.id = s.piece_id where s.restaurant_id = ${restaurantId}
@@ -86,7 +86,7 @@ export type NetworkMetrics = {
   recent: { name: string; kind: string; neighborhood: string; city: string; isSeed: boolean; minutesToKit: number | null; createdAt: string }[];
 };
 
-export async function networkMetrics(): Promise<NetworkMetrics> {
+async function networkMetricsRaw(): Promise<NetworkMetrics> {
   const [base] = await sql<{
     active: number; new7: number; live: number; red7: number; redprev: number; active_prev: number; scans7: number; act7: number;
     median_min: number | null; new_share: number | null; cross: number; consumers: number;
@@ -168,3 +168,7 @@ export async function networkMetrics(): Promise<NetworkMetrics> {
     recent: recent.map((r) => ({ name: r.name, kind: r.kind, neighborhood: r.neighborhood, city: r.city, isSeed: r.is_seed, minutesToKit: r.minutes, createdAt: r.created_at.toISOString() })),
   };
 }
+
+export const restaurantMetrics = (restaurantId: string, days = 7) => withDbRetry(() => restaurantMetricsRaw(restaurantId, days));
+export const restaurantFeed = (restaurantId: string, limit = 20) => withDbRetry(() => restaurantFeedRaw(restaurantId, limit));
+export const networkMetrics = () => withDbRetry(() => networkMetricsRaw());

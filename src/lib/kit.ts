@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "@/lib/db";
+import { sql, withDbRetry } from "@/lib/db";
 import type { KitCopyOutput } from "@/lib/ai/schemas";
 
 export type PieceBundle = {
@@ -9,7 +9,11 @@ export type PieceBundle = {
   copy: KitCopyOutput;
 };
 
-export async function getPieceBundle(where: { id?: string; code?: string }): Promise<PieceBundle | null> {
+export function getPieceBundle(where: { id?: string; code?: string }): Promise<PieceBundle | null> {
+  return withDbRetry(() => getPieceBundleRaw(where));
+}
+
+async function getPieceBundleRaw(where: { id?: string; code?: string }): Promise<PieceBundle | null> {
   const [row] = await sql<{
     piece_id: string; kind: string; code: string;
     r_id: string; r_name: string; neighborhood: string; city: string; is_demo: boolean;

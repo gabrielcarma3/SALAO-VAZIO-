@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "@/lib/db";
+import { sql, withDbRetry } from "@/lib/db";
 import { getOwnerGrants, sha256 } from "@/lib/auth/session";
 import type { IdleSlot } from "@/lib/offers/engine";
 
@@ -59,6 +59,10 @@ export class NotOwnerError extends Error {
 
 /** Restaurante do dono logado (pelo cookie). Sem id: o mais recente do cookie. */
 export async function getOwnedRestaurant(id?: string | null): Promise<Restaurant | null> {
+  return withDbRetry(() => getOwnedRestaurantRaw(id));
+}
+
+async function getOwnedRestaurantRaw(id?: string | null): Promise<Restaurant | null> {
   const grants = await getOwnerGrants();
   const grant = id ? grants.find((g) => g.id === id) : grants[0];
   if (!grant) return null;
