@@ -13,13 +13,18 @@ import { num } from "@/lib/labels";
 import { ActionButton, LoginForm } from "./forms";
 import { PromptEditor, SettingsForm } from "./editors";
 import { reseedNetworkAction, resetDemoAction, setupAction } from "./actions";
+import { EvalRunner } from "./eval-runner";
+import { SCHEMA_VERSION } from "@/lib/db/schema.sql";
+import { EVAL_VARIANTS } from "@/lib/ai/eval";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
 const TABS = [
   { id: "prompts", label: "Prompts" },
   { id: "travas", label: "Travas" },
+  { id: "avaliacao", label: "Avaliação" },
   { id: "log", label: "Log de IA" },
   { id: "demo", label: "Demo e banco" },
 ];
@@ -49,6 +54,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <Badge>Região: {process.env.VERCEL_REGION ?? "local"}</Badge>
       </div>
       {"error" in db && db.error && <p className="mt-3 text-sm text-brand-700">Erro de conexão: {db.error}</p>}
+      {db.ready && (db.version ?? 0) < SCHEMA_VERSION && (
+        <Card className="mt-4 flex flex-wrap items-center justify-between gap-3 border-warn/30 bg-warn-50 p-4">
+          <p className="text-sm text-warn"><strong>Atualização do banco disponível</strong> (v{db.version} → v{SCHEMA_VERSION}). Não apaga nada.</p>
+          <ActionButton action={setupAction} label="Atualizar banco" pendingLabel="Atualizando…" variant="dark" />
+        </Card>
+      )}
 
       <nav className="mt-6 flex gap-1 border-b border-line" aria-label="Seções do admin">
         {TABS.map((t) => (
@@ -61,6 +72,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="mt-6">
         {tab === "prompts" && <PromptsTab selected={sp.key} />}
         {tab === "travas" && <TravasTab />}
+        {tab === "avaliacao" && <EvalTab />}
         {tab === "log" && <LogTab />}
         {tab === "demo" && <DemoTab />}
       </div>
@@ -192,6 +204,54 @@ function DemoTab() {
         <p className="font-bold">Recriar rede simulada</p>
         <p className="mb-4 mt-1 text-sm text-muted">Gera de novo os 30 restaurantes fictícios e 4 semanas de histórico.</p>
         <ActionButton action={reseedNetworkAction} label="Recriar rede" pendingLabel="Gerando…" confirm="Recriar os dados simulados da rede?" />
+      </Card>
+    </div>
+  );
+}
+
+async function EvalTab() {
+  const versions = await listPromptVersions("menu_extraction");
+  let runs: { id: string; version: number | null; model: string | null; summary: Record<string, number>; created_at: Date }[] = [];
+  try {
+    runs = await sql`select id, version, model, summary, created_at from eval_runs order by created_at desc limit 12`;
+  } catch {
+    // tabela criada na v2 do banco
+  }
+  return (
+    <div className="space-y-4">
+      <Card className="p-6">
+        <p className="font-bold">Avaliação da leitura de cardápio</p>
+        <p className="mt-1 text-sm text-muted">
+          Roda a versão escolhida em 9 fotos de celular ({EVAL_VARIANTS.map((v) => v.label).join("; ")}) dos 3 cardápios fictícios e compara com o gabarito.
+          Leva cerca de 1 minuto e custa alguns centavos.
+        </p>
+        <EvalRunner versions={versions.map((v) => ({ id: v.id, version: v.version, active: v.is_active }))} />
+      </Card>
+      <Card className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-paper text-left text-xs uppercase tracking-wider text-muted">
+            <tr>
+              <th className="px-4 py-2">Quando</th><th className="px-3 py-2">Versão</th><th className="px-3 py-2">Modelo</th>
+              <th className="px-3 py-2 text-right">Itens achados</th><th className="px-3 py-2 text-right">Preços exatos</th><th className="px-3 py-2 text-right">Categorias</th>
+              <th className="px-3 py-2 text-right">Preços inventados</th><th className="px-4 py-2 text-right">Tempo médio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((r) => (
+              <tr key={r.id} className="border-t border-line">
+                <td className="px-4 py-2 text-muted">{r.created_at.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</td>
+                <td className="px-3 py-2 font-semibold">v{r.version}</td>
+                <td className="px-3 py-2 text-muted">{r.model}</td>
+                <td className="px-3 py-2 text-right tabular">{Math.round(r.summary.names * 100)}%</td>
+                <td className="px-3 py-2 text-right tabular">{Math.round(r.summary.prices * 100)}%</td>
+                <td className="px-3 py-2 text-right tabular">{Math.round(r.summary.categories * 100)}%</td>
+                <td className="px-3 py-2 text-right tabular">{r.summary.invented} de {r.summary.inventedOpportunities}</td>
+                <td className="px-4 py-2 text-right tabular">{(r.summary.avgLatencyMs / 1000).toFixed(1)}s</td>
+              </tr>
+            ))}
+            {runs.length === 0 && <tr><td colSpan={8} className="px-4 py-6 text-center text-muted">Nenhuma avaliação ainda.</td></tr>}
+          </tbody>
+        </table>
       </Card>
     </div>
   );

@@ -12,6 +12,8 @@ import { PROMPT_KEYS } from "@/lib/ai/schemas";
 import { clearPromptCache, type PromptVersion } from "@/lib/ai/prompts";
 import { testPromptVersion } from "@/lib/ai/prompt-tests";
 import { saveSetting, SETTINGS_META, type AppSettings } from "@/lib/settings";
+import { runMenuEval } from "@/lib/ai/eval";
+import { getActivePrompt } from "@/lib/ai/prompts";
 
 export type ActionState = { ok?: boolean; message?: string; log?: string[] } | undefined;
 
@@ -117,4 +119,18 @@ export async function saveSettingsAction(values: Partial<Record<keyof AppSetting
   }
   revalidatePath("/", "layout");
   return { ok: true, message: "Travas salvas. Valem para as próximas sugestões de oferta e ativações." };
+}
+
+export async function runEvalAction(versionId?: string): Promise<{ ok: boolean; message: string }> {
+  await guard();
+  let prompt: PromptVersion | undefined;
+  if (versionId) {
+    [prompt] = await sql<PromptVersion[]>`select id, key, version, model, temperature::float as temperature, system_prompt, user_template, notes, is_active, last_test_ok_at, created_at from prompt_versions where id = ${versionId} and key = 'menu_extraction'`;
+  } else {
+    prompt = await getActivePrompt("menu_extraction");
+  }
+  if (!prompt) return { ok: false, message: "Versão não encontrada" };
+  const { summary } = await runMenuEval(prompt);
+  revalidatePath("/admin");
+  return { ok: true, message: `Avaliação da v${prompt.version} concluída: ${Math.round(summary.names * 100)}% dos itens, ${Math.round(summary.prices * 100)}% dos preços exatos, ${summary.invented} preço(s) inventado(s).` };
 }

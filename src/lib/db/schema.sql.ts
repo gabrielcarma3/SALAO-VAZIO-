@@ -1,6 +1,6 @@
 // Esquema do banco (Postgres / Supabase). Aplicado pelo botão "Preparar banco" no /admin
 // ou por `npm run db:migrate` em desenvolvimento. Idempotente: pode rodar mais de uma vez.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_SQL = /* sql */ `
 create extension if not exists pgcrypto;
@@ -181,6 +181,16 @@ create table if not exists insights (
   created_at timestamptz not null default now()
 );
 
+create table if not exists eval_runs (
+  id uuid primary key default gen_random_uuid(),
+  prompt_version_id uuid references prompt_versions(id) on delete set null,
+  version int,
+  model text,
+  summary jsonb not null,
+  results jsonb not null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists schema_meta (
   id int primary key default 1,
   version int not null,
@@ -193,7 +203,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['restaurants','menu_items','offers','kits','staff','kit_pieces','consumers',
-    'scans','activations','prompt_versions','ai_runs','settings','rate_events','insights','schema_meta']
+    'scans','activations','prompt_versions','ai_runs','settings','rate_events','insights','schema_meta','eval_runs']
   loop
     execute format('alter table %I enable row level security', t);
   end loop;

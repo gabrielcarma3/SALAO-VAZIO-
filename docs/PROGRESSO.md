@@ -13,7 +13,7 @@
 | F5 Cliente + caixa | ✅ | /r/[code], conta iFood simulada, código com validade, caixa, celular atualiza sozinho |
 | F6 Painel + rede | ✅ | Painel ao vivo (polling 2 s), funil, por peça, feed, análise da IA |
 | F7 Admin | ✅ | Prompts versionados (testar → ativar → voltar), travas editáveis, log de IA com custo e latência, demo e banco |
-| F8 Blindagem | ⏳ | |
+| F8 Blindagem | 🟡 | Rate limit em todas as ações com IA; 3 testes E2E; avaliação com 9 fotos degradadas na aba Avaliação do admin; página /processo. Falta: validar IA real em produção e revisão mobile no celular |
 | F9 Apresentação | ⏳ | |
 
 ## Testes
