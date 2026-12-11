@@ -7,14 +7,21 @@
 |---|---|---|
 | F0 Infra | ✅ código pronto · ⏳ deploy | Next 16, Postgres, health, cron, região gru1. Falta: projeto no Vercel + Supabase + variáveis |
 | F1 Base | ✅ | Esquema + RLS, seed (demo + 30 restaurantes, 4 semanas), landing, visão iFood, admin (preparar banco / zerar demo / recriar rede) |
-| F2 Cadastro + cardápio IA | ⏳ próxima | |
-| F3 Oferta | 🟡 motor pronto | `src/lib/offers/engine.ts` + 11 testes unitários |
-| F4 Kit | ⏳ | |
-| F5 Cliente + caixa | ⏳ | |
-| F6 Painel + rede | 🟡 rede pronta | métricas em `src/lib/metrics` |
+| F2 Cadastro + cardápio IA | ✅ | Assistente de 5 passos, leitura em streaming, tabela editável, 3 cardápios fictícios |
+| F3 Oferta | ✅ | Motor + 11 testes + escolha da IA validada contra a lista; aprovação recalcula no servidor |
+| F4 Kit | ✅ | Textos da IA, impressão A6/A5, story PNG, modo apresentação, gerar novo kit |
+| F5 Cliente + caixa | ✅ | /r/[code], conta iFood simulada, código com validade, caixa, celular atualiza sozinho |
+| F6 Painel + rede | ✅ | Painel ao vivo (polling 2 s), funil, por peça, feed, análise da IA |
 | F7 Admin | 🟡 básico | falta prompts, travas, log |
 | F8 Blindagem | ⏳ | |
 | F9 Apresentação | ⏳ | |
+
+## Testes
+- `npm test`: 11 unitários do motor de oferta
+- `npm run test:e2e`: 2 caminhos completos (cadastro → kit; demo → ativação → caixa → resgate). Passando em modo IA simulado.
+
+## Pendente de validação em produção
+- Chamadas reais à Anthropic (leitura do cardápio em streaming, oferta, kit, análise): só testáveis com a chave no Vercel.
 
 ## Decisões recentes
 Ver CLAUDE.md, seção 18.
