@@ -1,6 +1,7 @@
 import "server-only";
 import { generateText, Output, type ModelMessage } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { env } from "@/lib/env";
 import type { z } from "zod";
 import { sql } from "@/lib/db";
 import { getActivePrompt, type PromptVersion } from "./prompts";
@@ -9,7 +10,10 @@ import { estimateCostUsd, resolveModel } from "./pricing";
 import { SCHEMAS, type PromptKey } from "./schemas";
 import { MOCKS } from "./mocks";
 
-export const isMock = () => process.env.AI_MOCK === "1" || !process.env.ANTHROPIC_API_KEY;
+export const isMock = () => env("AI_MOCK") === "1" || !env("ANTHROPIC_API_KEY");
+
+/** Provedor criado com a chave lida de forma tolerante (nome em qualquer caixa, sem espaços). */
+export const anthropic = (model: string) => createAnthropic({ apiKey: env("ANTHROPIC_API_KEY") })(model);
 
 type RunArgs<K extends PromptKey> = {
   key: K;

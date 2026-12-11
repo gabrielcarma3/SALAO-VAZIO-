@@ -1,10 +1,11 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { env } from "@/lib/env";
 
 // Cookies httpOnly assinados com HMAC-SHA256. Sem biblioteca extra: fácil de auditar.
 function secret() {
-  const s = process.env.SESSION_SECRET;
+  const s = env("SESSION_SECRET");
   if (!s || s.length < 16) {
     if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET ausente ou curto");
     return "dev-secret-dev-secret-dev-secret";
@@ -84,9 +85,9 @@ export async function grantAdmin() {
   jar.set(ADMIN, seal({ exp: Date.now() + 8 * 3600_000 }), { ...base, maxAge: 8 * 3600 });
 }
 export function checkPasscode(input: string) {
-  const expected = process.env.ADMIN_PASSCODE;
+  const expected = env("ADMIN_PASSCODE");
   if (!expected) return false;
-  const a = Buffer.from(sha256(input));
+  const a = Buffer.from(sha256(input.trim()));
   const b = Buffer.from(sha256(expected));
   return timingSafeEqual(a, b);
 }

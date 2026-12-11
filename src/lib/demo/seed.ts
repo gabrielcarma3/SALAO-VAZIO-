@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { sql } from "@/lib/db";
+import { env } from "@/lib/env";
 import { sha256 } from "@/lib/auth/session";
 import { ALPHABET } from "@/lib/codes";
 import { DEFAULT_SETTINGS, generateCandidates, type Category, type EngineItem } from "@/lib/offers/engine";
@@ -14,7 +15,7 @@ export const PIECE_KINDS = ["display_mesa", "adesivo_porta", "story_instagram", 
 export type PieceKind = (typeof PIECE_KINDS)[number];
 
 export function demoOwnerToken() {
-  return createHmac("sha256", process.env.SESSION_SECRET || "dev-secret-dev-secret-dev-secret").update("demo-owner").digest("base64url");
+  return createHmac("sha256", env("SESSION_SECRET") || "dev-secret-dev-secret-dev-secret").update("demo-owner").digest("base64url");
 }
 
 function mulberry32(seed: number) {

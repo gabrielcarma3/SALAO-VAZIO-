@@ -6,6 +6,7 @@ import { allowIp } from "@/lib/ratelimit";
 import { setupDatabase } from "@/lib/db/setup";
 import { resetDemoEvents, seedNetwork } from "@/lib/demo/seed";
 import { hasDatabase } from "@/lib/db";
+import { env } from "@/lib/env";
 import { z } from "zod";
 import { sql } from "@/lib/db";
 import { PROMPT_KEYS } from "@/lib/ai/schemas";
@@ -25,7 +26,13 @@ export async function loginAction(_: ActionState, form: FormData): Promise<Actio
       // banco ainda não preparado: segue sem rate limit
     }
   }
-  if (!checkPasscode(String(form.get("passcode") ?? ""))) return { ok: false, message: "Código incorreto." };
+  if (!env("ADMIN_PASSCODE")) {
+    return { ok: false, message: "O servidor ainda não tem a variável ADMIN_PASSCODE. Cadastre-a no Vercel (nome em maiúsculas) e faça um Redeploy." };
+  }
+  if (!env("SESSION_SECRET") && process.env.NODE_ENV === "production") {
+    return { ok: false, message: "Falta a variável SESSION_SECRET no Vercel. Cadastre-a e faça um Redeploy." };
+  }
+  if (!checkPasscode(String(form.get("passcode") ?? ""))) return { ok: false, message: "Senha incorreta." };
   await grantAdmin();
   redirect("/admin");
 }

@@ -1,9 +1,8 @@
 import { streamText, Output } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
 import { requireOwnedRestaurant } from "@/lib/restaurants";
 import { allowIp } from "@/lib/ratelimit";
 import { getActivePrompt } from "@/lib/ai/prompts";
-import { buildMessages, isMock, logRun } from "@/lib/ai/run";
+import { anthropic, buildMessages, isMock, logRun } from "@/lib/ai/run";
 import { resolveModel } from "@/lib/ai/pricing";
 import { menuSchema, type MenuOutput } from "@/lib/ai/schemas";
 import { demoMenuAsOutput, findDemoMenu } from "@/lib/demo/menus";
